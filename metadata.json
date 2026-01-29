@@ -1,0 +1,7 @@
+{
+  "name": "视觉创意工作室",
+  "description": "一款先进的AI创意工作室，可分析图像生成高保真重建提示词、专业2K画质图像和爆款文案。",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
