@@ -21,4 +21,5 @@ export interface GenerationResult {
   analysis: AnalysisResult | null;
   copy: string | null;
   comment: string | null;
+  healingCopy: string | null;
 }

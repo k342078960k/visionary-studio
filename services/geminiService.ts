@@ -192,3 +192,31 @@ export const generateComment = async (analysis: AnalysisResult, apiKey: string):
 
   return response.text || "";
 };
+
+// 生成治愈文案
+export const generateHealingCopy = async (analysis: AnalysisResult, apiKey: string): Promise<string> => {
+  const ai = new GoogleGenAI({ apiKey });
+  
+  const systemInstruction = `你是一位温暖治愈系文案作家。
+要求：
+- 简体中文，30-50字
+- 文字温柔治愈，能触动人心
+- 像一句温暖的话语，给人力量和安慰
+- 可以是对生活的感悟、对美好的期待
+- 文字优美但不矫情，真挚动人
+- 适合配图发朋友圈
+- 不要标签，只要纯文字
+- 直接输出内容，不要任何前缀
+- 基于画面意境：${analysis.subject}，${analysis.scene}`;
+
+  const response = await ai.models.generateContent({
+    model: MODEL_CONFIG.textModel,
+    contents: '写一句治愈温暖的文案',
+    config: {
+      systemInstruction,
+      temperature: 1.0
+    }
+  });
+
+  return response.text || "";
+};

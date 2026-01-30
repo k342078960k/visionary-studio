@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ProcessingState, GenerationResult } from './types';
-import { analyzeImage, generateProfessionalImage, generateViralCopy, generateComment } from './services/geminiService';
+import { analyzeImage, generateProfessionalImage, generateViralCopy, generateComment, generateHealingCopy } from './services/geminiService';
 import StepIndicator from './components/StepIndicator';
 import ApiKeyManager from './components/ApiKeyManager';
 
@@ -16,7 +16,8 @@ const App: React.FC = () => {
     generatedImage: null,
     analysis: null,
     copy: null,
-    comment: null
+    comment: null,
+    healingCopy: null
   });
 
   // 启动时检查是否有保存的 API Key
@@ -119,11 +120,12 @@ const App: React.FC = () => {
 
       // Step 3: Write viral marketing copy
       setProcessing({ step: 'writing_copy' });
-      const [copy, comment] = await Promise.all([
+      const [copy, comment, healingCopy] = await Promise.all([
         generateViralCopy(analysis.fullPrompt, analysis, apiKey),
-        generateComment(analysis, apiKey)
+        generateComment(analysis, apiKey),
+        generateHealingCopy(analysis, apiKey)
       ]);
-      setResults(prev => ({ ...prev, copy, comment }));
+      setResults(prev => ({ ...prev, copy, comment, healingCopy }));
 
       setProcessing({ step: 'completed' });
     } catch (err: any) {
@@ -141,21 +143,43 @@ const App: React.FC = () => {
 
   const reset = () => {
     setProcessing({ step: 'idle' });
-    setResults({ originalImage: null, generatedImage: null, analysis: null, copy: null, comment: null });
+    setResults({ originalImage: null, generatedImage: null, analysis: null, copy: null, comment: null, healingCopy: null });
   };
 
   const handleChangeKey = () => {
     setShowKeyManager(true);
   };
 
-  // 复制到剪贴板
+  // 复制到剪贴板（兼容各种浏览器）
   const copyToClipboard = async (text: string, field: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      // 优先使用现代 API
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback: 创建临时文本区域
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        textArea.style.top = '-9999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        
+        try {
+          document.execCommand('copy');
+        } finally {
+          document.body.removeChild(textArea);
+        }
+      }
+      
       setCopiedField(field);
       setTimeout(() => setCopiedField(null), 2000);
     } catch (err) {
       console.error('复制失败:', err);
+      // 最后的备选：提示用户手动复制
+      alert('自动复制失败，请手动选择文字复制');
     }
   };
 
@@ -396,13 +420,29 @@ const App: React.FC = () => {
                         </div>
 
                         <div>
-                          <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-purple-400 mb-4">系统提示词</h4>
-                          {results.analysis?.fullPrompt ? (
-                            <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-[10px] text-slate-500 font-mono line-clamp-6">
-                              {results.analysis.fullPrompt}
+                          <div className="flex items-center justify-between mb-4">
+                            <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-pink-400">治愈文案</h4>
+                            {results.healingCopy && (
+                              <button
+                                onClick={() => copyToClipboard(results.healingCopy!, 'healing')}
+                                className={`text-xs px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                                  copiedField === 'healing' 
+                                    ? 'bg-green-500/20 text-green-400' 
+                                    : 'bg-slate-800 text-slate-400 hover:bg-pink-500/20 hover:text-pink-400'
+                                }`}
+                              >
+                                <i className={`fas ${copiedField === 'healing' ? 'fa-check' : 'fa-copy'}`}></i>
+                                {copiedField === 'healing' ? '已复制' : '复制'}
+                              </button>
+                            )}
+                          </div>
+                          {results.healingCopy ? (
+                            <div className="p-4 bg-slate-950/80 rounded-2xl border border-pink-500/10 text-slate-200 leading-relaxed text-sm shadow-inner">
+                              <i className="fas fa-heart text-pink-400 mr-2"></i>
+                              {results.healingCopy}
                             </div>
                           ) : (
-                            <div className="h-24 bg-slate-800/30 rounded-2xl animate-pulse"></div>
+                            <div className="h-16 bg-slate-800/30 rounded-2xl animate-pulse"></div>
                           )}
                         </div>
                       </div>
