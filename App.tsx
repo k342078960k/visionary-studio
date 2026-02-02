@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ProcessingState, GenerationResult } from './types';
-import { analyzeImage, generateProfessionalImage, generateViralCopy, generateComment, generateHealingCopy } from './services/geminiService';
+import { analyzeImage, generateProfessionalImage } from './services/geminiService';
 import StepIndicator from './components/StepIndicator';
 import ApiKeyManager from './components/ApiKeyManager';
 
@@ -10,7 +10,6 @@ const App: React.FC = () => {
   const [showKeyManager, setShowKeyManager] = useState(false);
   const [processing, setProcessing] = useState<ProcessingState>({ step: 'idle' });
   const [isDragging, setIsDragging] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [results, setResults] = useState<GenerationResult>({
     originalImage: null,
     generatedImage: null,
@@ -118,15 +117,6 @@ const App: React.FC = () => {
       const generatedImage = await generateProfessionalImage(analysis.fullPrompt, apiKey);
       setResults(prev => ({ ...prev, generatedImage }));
 
-      // Step 3: Write viral marketing copy
-      setProcessing({ step: 'writing_copy' });
-      const [copy, comment, healingCopy] = await Promise.all([
-        generateViralCopy(analysis.fullPrompt, analysis, apiKey),
-        generateComment(analysis, apiKey),
-        generateHealingCopy(analysis, apiKey)
-      ]);
-      setResults(prev => ({ ...prev, copy, comment, healingCopy }));
-
       setProcessing({ step: 'completed' });
     } catch (err: any) {
       console.error("Workflow Error:", err);
@@ -148,39 +138,6 @@ const App: React.FC = () => {
 
   const handleChangeKey = () => {
     setShowKeyManager(true);
-  };
-
-  // 复制到剪贴板（兼容各种浏览器）
-  const copyToClipboard = async (text: string, field: string) => {
-    try {
-      // 优先使用现代 API
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        // Fallback: 创建临时文本区域
-        const textArea = document.createElement('textarea');
-        textArea.value = text;
-        textArea.style.position = 'fixed';
-        textArea.style.left = '-9999px';
-        textArea.style.top = '-9999px';
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        
-        try {
-          document.execCommand('copy');
-        } finally {
-          document.body.removeChild(textArea);
-        }
-      }
-      
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 2000);
-    } catch (err) {
-      console.error('复制失败:', err);
-      // 最后的备选：提示用户手动复制
-      alert('自动复制失败，请手动选择文字复制');
-    }
   };
 
   const handleClearKey = () => {
@@ -337,127 +294,34 @@ const App: React.FC = () => {
                     <h3 className="font-bold flex items-center gap-2 text-white">
                       <i className="fas fa-sparkles text-blue-400"></i> AI 重建 (2K)
                     </h3>
+                    <div className="flex items-center gap-4 text-xs text-slate-500">
+                      <span>引擎: <span className="text-white font-bold">Gemini 3 Pro</span></span>
+                      <span>分辨率: <span className="text-white font-bold">2K 超清</span></span>
+                    </div>
                   </div>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2">
-                    <div className="aspect-[9/16] bg-slate-950 relative group">
-                      {results.generatedImage ? (
-                        <>
-                          <img src={results.generatedImage} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" alt="生成图片" />
-                          <div className="absolute bottom-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <a 
-                              href={results.generatedImage} 
-                              download="visionary-art.png"
-                              className="w-10 h-10 bg-black/60 backdrop-blur-md text-white rounded-full flex items-center justify-center hover:bg-blue-600 transition-all"
-                            >
-                              <i className="fas fa-download"></i>
-                            </a>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center space-y-6">
-                          <div className="w-16 h-16 bg-slate-900 rounded-full flex items-center justify-center border border-slate-800 animate-pulse">
-                            <i className="fas fa-brush text-slate-600 text-xl"></i>
-                          </div>
-                          <p className="text-slate-600 text-sm italic">引擎待命中，等待提示词...</p>
+                  <div className="aspect-[9/16] bg-slate-950 relative group">
+                    {results.generatedImage ? (
+                      <>
+                        <img src={results.generatedImage} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" alt="生成图片" />
+                        <div className="absolute bottom-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <a 
+                            href={results.generatedImage} 
+                            download="visionary-art.png"
+                            className="w-12 h-12 bg-black/60 backdrop-blur-md text-white rounded-full flex items-center justify-center hover:bg-blue-600 transition-all text-lg"
+                          >
+                            <i className="fas fa-download"></i>
+                          </a>
                         </div>
-                      )}
-                    </div>
-
-                    <div className="p-8 bg-slate-900/50 flex flex-col justify-between">
-                      <div className="space-y-6">
-                        <div>
-                          <div className="flex items-center justify-between mb-4">
-                            <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-400">爆款文案</h4>
-                            {results.copy && (
-                              <button
-                                onClick={() => copyToClipboard(results.copy!, 'copy')}
-                                className={`text-xs px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
-                                  copiedField === 'copy' 
-                                    ? 'bg-green-500/20 text-green-400' 
-                                    : 'bg-slate-800 text-slate-400 hover:bg-blue-500/20 hover:text-blue-400'
-                                }`}
-                              >
-                                <i className={`fas ${copiedField === 'copy' ? 'fa-check' : 'fa-copy'}`}></i>
-                                {copiedField === 'copy' ? '已复制' : '复制'}
-                              </button>
-                            )}
-                          </div>
-                          {results.copy ? (
-                            <div className="p-5 bg-slate-950/80 rounded-2xl border border-white/5 text-slate-200 leading-relaxed whitespace-pre-line text-sm shadow-inner">
-                              {results.copy}
-                            </div>
-                          ) : (
-                            <div className="h-40 bg-slate-800/30 rounded-2xl animate-pulse"></div>
-                          )}
+                      </>
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center space-y-6">
+                        <div className="w-20 h-20 bg-slate-900 rounded-full flex items-center justify-center border border-slate-800 animate-pulse">
+                          <i className="fas fa-brush text-slate-600 text-2xl"></i>
                         </div>
-
-                        <div>
-                          <div className="flex items-center justify-between mb-4">
-                            <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-green-400">一句话评论</h4>
-                            {results.comment && (
-                              <button
-                                onClick={() => copyToClipboard(results.comment!, 'comment')}
-                                className={`text-xs px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
-                                  copiedField === 'comment' 
-                                    ? 'bg-green-500/20 text-green-400' 
-                                    : 'bg-slate-800 text-slate-400 hover:bg-green-500/20 hover:text-green-400'
-                                }`}
-                              >
-                                <i className={`fas ${copiedField === 'comment' ? 'fa-check' : 'fa-copy'}`}></i>
-                                {copiedField === 'comment' ? '已复制' : '复制'}
-                              </button>
-                            )}
-                          </div>
-                          {results.comment ? (
-                            <div className="p-4 bg-slate-950/80 rounded-2xl border border-green-500/10 text-slate-200 leading-relaxed text-sm shadow-inner">
-                              <i className="fas fa-comment text-green-400 mr-2"></i>
-                              {results.comment}
-                            </div>
-                          ) : (
-                            <div className="h-12 bg-slate-800/30 rounded-2xl animate-pulse"></div>
-                          )}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between mb-4">
-                            <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-pink-400">治愈文案</h4>
-                            {results.healingCopy && (
-                              <button
-                                onClick={() => copyToClipboard(results.healingCopy!, 'healing')}
-                                className={`text-xs px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
-                                  copiedField === 'healing' 
-                                    ? 'bg-green-500/20 text-green-400' 
-                                    : 'bg-slate-800 text-slate-400 hover:bg-pink-500/20 hover:text-pink-400'
-                                }`}
-                              >
-                                <i className={`fas ${copiedField === 'healing' ? 'fa-check' : 'fa-copy'}`}></i>
-                                {copiedField === 'healing' ? '已复制' : '复制'}
-                              </button>
-                            )}
-                          </div>
-                          {results.healingCopy ? (
-                            <div className="p-4 bg-slate-950/80 rounded-2xl border border-pink-500/10 text-slate-200 leading-relaxed text-sm shadow-inner">
-                              <i className="fas fa-heart text-pink-400 mr-2"></i>
-                              {results.healingCopy}
-                            </div>
-                          ) : (
-                            <div className="h-16 bg-slate-800/30 rounded-2xl animate-pulse"></div>
-                          )}
-                        </div>
+                        <p className="text-slate-600 text-sm italic">AI 正在创作中...</p>
                       </div>
-
-                      <div className="pt-8 border-t border-slate-800 grid grid-cols-2 gap-4">
-                        <div>
-                          <div className="text-[9px] text-slate-500 uppercase font-black mb-1">引擎</div>
-                          <div className="text-[11px] font-bold text-white">Gemini 3 Pro</div>
-                        </div>
-                        <div>
-                          <div className="text-[9px] text-slate-500 uppercase font-black mb-1">分辨率</div>
-                          <div className="text-[11px] font-bold text-white">2K 超清 (9:16)</div>
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </section>
               </div>

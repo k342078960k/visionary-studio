@@ -10,11 +10,10 @@ const StepIndicator: React.FC<StepIndicatorProps> = ({ status }) => {
   const steps = [
     { id: 'analyzing', icon: 'fa-magnifying-glass', label: '图像分析' },
     { id: 'generating_image', icon: 'fa-wand-magic-sparkles', label: '图像生成' },
-    { id: 'writing_copy', icon: 'fa-pen-nib', label: '文案创作' },
   ];
 
   const getStepStatus = (stepId: string) => {
-    const order = ['idle', 'analyzing', 'generating_image', 'writing_copy', 'completed'];
+    const order = ['idle', 'analyzing', 'generating_image', 'completed'];
     const currentIndex = order.indexOf(status);
     const stepIndex = order.indexOf(stepId);
 
